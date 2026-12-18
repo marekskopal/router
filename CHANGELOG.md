@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **BC break:** `RouteProvider::getRoutes()` and `ClassRouteProvider::getRoutes()` return `list<RouteDefinition>` instead of `array<string, Route>` keyed by handler. `RouterBuilder` usage is unchanged.
 - **BC break:** `build()` throws on conflicting or undispatchable routes, which previously failed only at dispatch time.
+- **BC break:** PHP 8.4 or newer is required; support for PHP 8.3 is dropped.
+- CI tests PHP 8.4, 8.5 and 8.6.
+- Bumped PHPUnit to 13.5.
 - Routes are cached as plain arrays (`handler`, `method`, `path`) instead of serialized `Route` objects. The default cache key is now `marekskopal_router.routes`; entries under the old `routes` key are no longer read, and a cached value in the old format is rebuilt.
 
 ## [1.3.1] - 2026-12-18
