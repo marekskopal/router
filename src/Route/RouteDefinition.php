@@ -9,7 +9,7 @@ use MarekSkopal\Router\Enum\HttpMethodEnum;
 /**
  * A discovered route reduced to scalars, so it can be cached without serializing objects.
  *
- * @phpstan-type RouteDefinitionArray array{handler: string, method: string, path: string}
+ * @internal Not part of the public API; use RouterBuilder. May change in any release.
  */
 final readonly class RouteDefinition
 {
@@ -40,7 +40,7 @@ final readonly class RouteDefinition
         return new self($handler, $methodEnum, $path);
     }
 
-    /** @return RouteDefinitionArray */
+    /** @return array{handler: string, method: string, path: string} */
     public function toArray(): array
     {
         return [

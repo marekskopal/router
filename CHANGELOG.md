@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **BC break:** `RouteProvider::getRoutes()` and `ClassRouteProvider::getRoutes()` return `list<RouteDefinition>` instead of `array<string, Route>` keyed by handler. `RouterBuilder` usage is unchanged.
+- **BC break:** `RouteProvider`, `ClassRouteProvider`, `ClassScanner` and `RouteDefinition` are `final` and `@internal`. The public API is `RouterBuilder`, the route attributes, `HttpMethodEnum` and the exceptions.
 - **BC break:** `build()` throws on conflicting or undispatchable routes, which previously failed only at dispatch time.
 - **BC break:** PHP 8.4 or newer is required; support for PHP 8.3 is dropped.
 - CI tests PHP 8.4, 8.5 and 8.6.

@@ -11,13 +11,13 @@ use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
 
-/** @template T of object */
-class ClassRouteProvider
+/** @internal Not part of the public API; use RouterBuilder. May change in any release. */
+final class ClassRouteProvider
 {
-    /** @var ReflectionClass<T> */
+    /** @var ReflectionClass<object> */
     private readonly ReflectionClass $reflectionClass;
 
-    /** @param class-string<T> $className */
+    /** @param class-string $className */
     public function __construct(private readonly string $className)
     {
         $this->reflectionClass = new ReflectionClass($this->className);
@@ -79,7 +79,7 @@ class ClassRouteProvider
     /**
      * Only Route attributes (and subclasses) are instantiated, so unrelated or unloadable attributes are ignored.
      *
-     * @param ReflectionClass<T>|ReflectionMethod $reflection
+     * @param ReflectionClass<object>|ReflectionMethod $reflection
      * @return list<Route>
      */
     private function getRouteAttributes(ReflectionClass|ReflectionMethod $reflection): array

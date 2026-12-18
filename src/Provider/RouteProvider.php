@@ -9,7 +9,8 @@ use MarekSkopal\Router\Route\RouteDefinition;
 use MarekSkopal\Router\Scanner\ClassScanner;
 use Nette\Utils\Finder;
 
-class RouteProvider
+/** @internal Not part of the public API; use RouterBuilder. May change in any release. */
+final class RouteProvider
 {
     public function __construct(private readonly string $directory)
     {

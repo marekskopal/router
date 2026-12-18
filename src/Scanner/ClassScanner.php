@@ -10,7 +10,8 @@ use const T_NAME_QUALIFIED;
 use const T_NAMESPACE;
 use const T_STRING;
 
-class ClassScanner
+/** @internal Not part of the public API; use RouterBuilder. May change in any release. */
+final class ClassScanner
 {
     public function __construct(private readonly string $filePath)
     {
