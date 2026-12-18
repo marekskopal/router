@@ -21,7 +21,8 @@ final class RouteProvider
     {
         $routes = [];
 
-        $phpFiles = Finder::findFiles($this->directory . '/**/*.php');
+        // Sorted so the route order does not depend on the filesystem
+        $phpFiles = Finder::findFiles($this->directory . '/**/*.php')->sortByName();
 
         foreach ($phpFiles as $phpFile) {
             $filePath = $phpFile->getPathname();

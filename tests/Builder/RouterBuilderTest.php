@@ -157,6 +157,16 @@ class RouterBuilderTest extends TestCase
         self::assertNotSame($testFileKey, $this->getDefaultCacheKey([$testFileDir, $inheritanceDir]));
     }
 
+    public function testStaticRoutesAreRegisteredFirstAndDeclaredOrderIsKept(): void
+    {
+        $router = new RouterBuilder()->setClassDirectories([__DIR__ . '/../Fixture/Ordering'])->build();
+
+        self::assertSame(
+            ['/users/me', '/status/{code}', '/users/{id}', '/users/{id}/posts/{postId:\d+}', '/users/{id}/posts/{slug}'],
+            array_map(static fn (Route $route): string => $route->getPath(), $this->getRoutes($router)),
+        );
+    }
+
     public function testBuildUsesCustomCacheKey(): void
     {
         $cache = $this->createMock(CacheInterface::class);

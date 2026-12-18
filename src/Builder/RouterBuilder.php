@@ -144,7 +144,32 @@ class RouterBuilder
             ));
         }
 
-        return array_values($routesByMatchKey);
+        return $this->orderStaticRoutesFirst(array_values($routesByMatchKey));
+    }
+
+    /**
+     * FastRoute rejects a static route registered after a variable route that matches it
+     * ("/users/me" after "/users/{id}"), while static routes always win at dispatch anyway.
+     * Registering static routes first avoids that error; otherwise the declared order is kept,
+     * because it decides which of two overlapping variable routes matches.
+     *
+     * @param list<RouteDefinition> $routes
+     * @return list<RouteDefinition>
+     */
+    private function orderStaticRoutesFirst(array $routes): array
+    {
+        $staticRoutes = [];
+        $variableRoutes = [];
+
+        foreach ($routes as $route) {
+            if (str_contains($route->path, '{')) {
+                $variableRoutes[] = $route;
+            } else {
+                $staticRoutes[] = $route;
+            }
+        }
+
+        return [...$staticRoutes, ...$variableRoutes];
     }
 
     /**
