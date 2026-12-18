@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-18
+
 ### Added
 - Route attributes are repeatable: one method or class can carry several routes (e.g. `GET` and `HEAD`, or two paths).
 - `RouteConflictException` when two different handlers' routes match the same requests. Routes are compared the way league/route registers them in FastRoute: `users` and `/users`, `/users/{id}` and `/users/{uid}`, `{id:number}` and `{id:[0-9]+}`, and every variant of an optional segment collide.
@@ -86,7 +88,8 @@ See [UPGRADE.md](UPGRADE.md) for migrating from 1.x.
 - Route attribute discovery on both classes and methods.
 - Route caching via a PSR-16 `CacheInterface`.
 
-[Unreleased]: https://github.com/marekskopal/router/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/marekskopal/router/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/marekskopal/router/compare/v1.3.1...v2.0.0
 [1.3.1]: https://github.com/marekskopal/router/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/marekskopal/router/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/marekskopal/router/compare/v1.1.0...v1.2.0
