@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Test suite now covers 100% of the code and no longer reports risky tests under strict coverage metadata.
+- Bumped development dependencies (PHPStan 2.4, PHPUnit 12.5.50, Slevomat Coding Standard 8.32).
+
+### Removed
+- Unused `spatie/ray` development dependency.
+
 ## [1.3.0] - 2026-07-14
 
 ### Added
