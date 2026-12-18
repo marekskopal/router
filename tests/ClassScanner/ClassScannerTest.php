@@ -11,6 +11,7 @@ use MarekSkopal\Router\Tests\TestFile\TestFileTwoClass;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use const E_WARNING;
 
 #[CoversClass(ClassScanner::class)]
 class ClassScannerTest extends TestCase
@@ -27,5 +28,21 @@ class ClassScannerTest extends TestCase
         foreach ($expectedClasses as $expectedClass) {
             $this->assertContains($expectedClass, $classes);
         }
+    }
+
+    public function testGetClassesReturnsEmptyListForUnreadableFile(): void
+    {
+        $classScanner = new ClassScanner(__DIR__ . '/../TestFile/NonExistentFile.php');
+
+        // Swallow the warning from file_get_contents() so the scanner's fallback path is exercised
+        set_error_handler(static fn (): bool => true, E_WARNING);
+
+        try {
+            $classes = $classScanner->findClasses();
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $classes);
     }
 }
