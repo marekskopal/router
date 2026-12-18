@@ -6,6 +6,8 @@
 composer require marekskopal/router
 ```
 
+Upgrading from 1.x? See [UPGRADE.md](UPGRADE.md).
+
 ## Usage
 
 Create `Router` instance with `RouterBuilder` and set class directories of your controllers or actions. Optionally you can set `CacheInterface` instance for caching routes.
@@ -69,8 +71,12 @@ class MyController
 
 ### Validation
 
-- Routed methods must be public, and a class-level route needs an `__invoke()` method. Otherwise `build()` throws `InvalidRouteException`. It is also thrown when a class found in the class directories cannot be autoloaded.
-- Two different handlers for the same method and path make `build()` throw `RouteConflictException`.
+`build()` checks every route the way league/route will register it, so mistakes fail at build time instead of on the first request:
+
+- Two different handlers whose routes match the same requests throw `RouteConflictException`. Placeholder names and league/route's pattern shortcuts do not matter: `/users/{id}` and `/users/{uid}` clash, as do `{id:number}` and `{id:[0-9]+}`, and each variant of an optional segment (`/posts[/{id}]` clashes with `/posts`).
+- An invalid path (e.g. a repeated placeholder), a routed method that is not public, a class-level route without `__invoke()`, or a class in the class directories that cannot be autoloaded throws `InvalidRouteException`.
+
+Static routes are registered before variable ones, so `/users/me` and `/users/{id}` work together in any order. Otherwise routes keep their declared order (files sorted by name), which decides between overlapping variable routes such as `/users/{id:\d+}` and `/users/{slug}`.
 
 ### Inheritance
 

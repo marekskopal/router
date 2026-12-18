@@ -13,11 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `InvalidRouteException` for routes that cannot be dispatched: an invalid path (e.g. a repeated placeholder), on a non-public method, a class-level route without `__invoke()`, or a scanned class that cannot be autoloaded.
 
 ### Changed
+
+See [UPGRADE.md](UPGRADE.md) for migrating from 1.x.
+
+- **BC break:** PHP 8.4 or newer is required; support for PHP 8.3 is dropped.
 - **BC break:** `RouteProvider::getRoutes()` and `ClassRouteProvider::getRoutes()` return `list<RouteDefinition>` instead of `array<string, Route>` keyed by handler. `RouterBuilder` usage is unchanged.
 - **BC break:** `RouteProvider`, `ClassRouteProvider`, `ClassScanner` and `RouteDefinition` are `final` and `@internal`. The public API is `RouterBuilder`, the route attributes, `HttpMethodEnum` and the exceptions.
-- Routes are registered in a stable order: files sorted by name, static routes before variable ones, otherwise in declaration order. Registering a static route after a variable route that matches it (`/users/me` after `/users/{id}`) no longer makes FastRoute fail.
 - **BC break:** `build()` throws on conflicting or undispatchable routes, which previously failed only at dispatch time.
-- **BC break:** PHP 8.4 or newer is required; support for PHP 8.3 is dropped.
+- Routes are registered in a stable order: files sorted by name, static routes before variable ones, otherwise in declaration order. Registering a static route after a variable route that matches it (`/users/me` after `/users/{id}`) no longer makes FastRoute fail.
 - CI tests PHP 8.4, 8.5 and 8.6.
 - Declared the `ext-tokenizer` requirement (the class scanner uses `PhpToken`).
 - `nikic/fast-route` is a direct dependency (it was already required by `league/route`), used to validate routes.
