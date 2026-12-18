@@ -9,6 +9,7 @@ use League\Route\Router;
 use MarekSkopal\Router\Attribute\Route as RouteAttribute;
 use MarekSkopal\Router\Attribute\RouteGet;
 use MarekSkopal\Router\Builder\RouterBuilder;
+use MarekSkopal\Router\Exception\InvalidRouteException;
 use MarekSkopal\Router\Exception\RouteConflictException;
 use MarekSkopal\Router\Provider\ClassRouteProvider;
 use MarekSkopal\Router\Provider\RouteProvider;
@@ -236,11 +237,57 @@ class RouterBuilderTest extends TestCase
     {
         // The fixtures register "/same" and "same", which league/route both normalizes to "/same".
         $this->expectException(RouteConflictException::class);
-        $this->expectExceptionMessage('Route "GET /same" is registered by both');
+        $this->expectExceptionMessage(
+            'Route "GET /same" of MarekSkopal\\Router\\Tests\\Fixture\\Conflict\\SecondController::action conflicts with route "GET /same" of MarekSkopal\\Router\\Tests\\Fixture\\Conflict\\FirstController::action',
+        );
 
         new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../Fixture/Conflict'])
             ->build();
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function equivalentRouteDirectories(): array
+    {
+        return [
+            'placeholder names differ' => ['ParamConflict', 'Route "GET /users/{uid}" of'],
+            'league/route pattern shortcut' => ['PatternConflict', 'Route "GET /items/{b:[0-9]+}" of'],
+            'optional segment variant' => ['OptionalConflict', 'Route "GET /posts[/{id}]" of'],
+        ];
+    }
+
+    #[DataProvider('equivalentRouteDirectories')]
+    public function testRoutesMatchingTheSameRequestsThrow(string $directory, string $expectedMessage): void
+    {
+        // Regression: only identical path strings were detected; FastRoute rejected the rest on the first request.
+        $this->expectException(RouteConflictException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        new RouterBuilder()->setClassDirectories([__DIR__ . '/../Fixture/' . $directory])->build();
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function invalidPathDirectories(): array
+    {
+        return [
+            'repeated placeholder' => [
+                'InvalidPath',
+                'Route "GET /users/{id}/{id}" of MarekSkopal\\Router\\Tests\\Fixture\\InvalidPath\\InvalidPathController::first has an invalid path: Cannot use the same placeholder "id" twice',
+            ],
+            'unbalanced optional segment' => [
+                'UnbalancedPath',
+                'Route "GET /posts[/{id}" of MarekSkopal\\Router\\Tests\\Fixture\\UnbalancedPath\\UnbalancedPathController::first has an invalid path: Number of opening \'[\' and closing \']\' does not match',
+            ],
+        ];
+    }
+
+    #[DataProvider('invalidPathDirectories')]
+    public function testInvalidRoutePathThrows(string $directory, string $expectedMessage): void
+    {
+        $this->expectException(InvalidRouteException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        new RouterBuilder()->setClassDirectories([__DIR__ . '/../Fixture/' . $directory])->build();
     }
 
     public function testInheritedRoutesAreRegisteredOnce(): void

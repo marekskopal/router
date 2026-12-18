@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace MarekSkopal\Router\Builder;
 
+use FastRoute\BadRouteException;
+use FastRoute\DataGenerator\GroupCountBased;
+use FastRoute\RouteParser\Std;
 use League\Route\Router;
+use MarekSkopal\Router\Exception\InvalidRouteException;
 use MarekSkopal\Router\Exception\RouteConflictException;
 use MarekSkopal\Router\Provider\RouteProvider;
 use MarekSkopal\Router\Route\RouteDefinition;
@@ -118,33 +122,123 @@ class RouterBuilder
             }
         }
 
-        /** @var array<string,RouteDefinition> $routesByMatchKey */
-        $routesByMatchKey = [];
+        return $this->removeConflicts($this->orderStaticRoutesFirst($this->removeInheritedDuplicates($routes)));
+    }
 
-        foreach ($this->removeInheritedDuplicates($routes) as $route) {
-            $matchKey = $route->getMatchKey();
-            $existing = $routesByMatchKey[$matchKey] ?? null;
+    /**
+     * Expects static routes first. Checks routes the way league/route registers them in FastRoute, so a clash fails here instead of
+     * on the first request. Paths are expanded with league/route's pattern shortcuts (`{id:number}`)
+     * and parsed by FastRoute, so `/users/{id}` and `/users/{uid}` clash, as does each variant of
+     * an optional segment (`/posts[/{id}]`). The very same route found twice (a directory listed twice) is kept once.
+     *
+     * @param list<RouteDefinition> $routes
+     * @return list<RouteDefinition>
+     */
+    private function removeConflicts(array $routes): array
+    {
+        $routeParser = new Std();
+        $dataGenerator = new GroupCountBased();
+        $pathExpander = new class extends Router {
+            public function expandPath(string $path): string
+            {
+                return $this->parseRoutePath($path);
+            }
+        };
 
-            if ($existing === null) {
-                $routesByMatchKey[$matchKey] = $route;
+        /** @var array<string,RouteDefinition> $routesByPattern */
+        $routesByPattern = [];
+        $uniqueRoutes = [];
 
-                continue;
+        foreach ($routes as $route) {
+            $variants = $this->parsePath($routeParser, $pathExpander->expandPath('/' . ltrim($route->path, '/')), $route);
+
+            $isDuplicate = false;
+            foreach ($variants as $routeData) {
+                $pattern = $route->method->value . ' ' . self::getPattern($routeData);
+                $existing = $routesByPattern[$pattern] ?? null;
+
+                if ($existing === null) {
+                    $routesByPattern[$pattern] = $route;
+                    $this->addToDataGenerator($dataGenerator, $routeData, $route);
+
+                    continue;
+                }
+
+                if ($existing->handler === $route->handler) {
+                    $isDuplicate = true;
+
+                    continue;
+                }
+
+                throw new RouteConflictException(sprintf(
+                    'Route "%s" of %s conflicts with route "%s" of %s: both match the same requests.',
+                    $route->getMatchKey(),
+                    $route->handler,
+                    $existing->getMatchKey(),
+                    $existing->handler,
+                ));
             }
 
-            // The same directory listed twice yields the very same route: keep one
-            if ($existing->handler === $route->handler) {
-                continue;
+            if (!$isDuplicate) {
+                $uniqueRoutes[] = $route;
             }
-
-            throw new RouteConflictException(sprintf(
-                'Route "%s" is registered by both %s and %s.',
-                $matchKey,
-                $existing->handler,
-                $route->handler,
-            ));
         }
 
-        return $this->orderStaticRoutesFirst(array_values($routesByMatchKey));
+        return $uniqueRoutes;
+    }
+
+    /** @return list<array<mixed>> route data of each variant (an optional segment yields several) */
+    private function parsePath(Std $routeParser, string $path, RouteDefinition $route): array
+    {
+        try {
+            return array_values($routeParser->parse($path));
+        } catch (BadRouteException $exception) {
+            throw $this->createInvalidPathException($route, $exception);
+        }
+    }
+
+    /**
+     * Static routes are ordered first and duplicates are rejected before this point, so what FastRoute's
+     * data generator still rejects is an invalid path (a repeated placeholder, a capturing group in a regex).
+     */
+
+    /** @param array<mixed> $routeData */
+    private function addToDataGenerator(GroupCountBased $dataGenerator, array $routeData, RouteDefinition $route): void
+    {
+        try {
+            $dataGenerator->addRoute($route->method->value, $routeData, $route->handler);
+        } catch (BadRouteException $exception) {
+            throw $this->createInvalidPathException($route, $exception);
+        }
+    }
+
+    private function createInvalidPathException(RouteDefinition $route, BadRouteException $exception): InvalidRouteException
+    {
+        return new InvalidRouteException(
+            sprintf('Route "%s" of %s has an invalid path: %s', $route->getMatchKey(), $route->handler, $exception->getMessage()),
+            previous: $exception,
+        );
+    }
+
+    /**
+     * Joins FastRoute route data (static strings and [name, regex] placeholders) into a pattern that ignores
+     * placeholder names, as FastRoute does when it detects duplicates.
+     */
+
+    /** @param array<mixed> $routeData */
+    private static function getPattern(array $routeData): string
+    {
+        $pattern = '';
+
+        foreach ($routeData as $part) {
+            if (is_string($part)) {
+                $pattern .= $part;
+            } elseif (is_array($part) && is_string($part[1] ?? null)) {
+                $pattern .= '{' . $part[1] . '}';
+            }
+        }
+
+        return $pattern;
     }
 
     /**

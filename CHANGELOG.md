@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Route attributes are repeatable: one method or class can carry several routes (e.g. `GET` and `HEAD`, or two paths).
-- `RouteConflictException` when two different handlers are registered for the same method and path (paths are compared the way league/route normalizes them, so `users` and `/users` collide).
-- `InvalidRouteException` for routes that cannot be dispatched: on a non-public method, a class-level route without `__invoke()`, or a scanned class that cannot be autoloaded.
+- `RouteConflictException` when two different handlers' routes match the same requests. Routes are compared the way league/route registers them in FastRoute: `users` and `/users`, `/users/{id}` and `/users/{uid}`, `{id:number}` and `{id:[0-9]+}`, and every variant of an optional segment collide.
+- `InvalidRouteException` for routes that cannot be dispatched: an invalid path (e.g. a repeated placeholder), on a non-public method, a class-level route without `__invoke()`, or a scanned class that cannot be autoloaded.
 
 ### Changed
 - **BC break:** `RouteProvider::getRoutes()` and `ClassRouteProvider::getRoutes()` return `list<RouteDefinition>` instead of `array<string, Route>` keyed by handler. `RouterBuilder` usage is unchanged.
@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BC break:** PHP 8.4 or newer is required; support for PHP 8.3 is dropped.
 - CI tests PHP 8.4, 8.5 and 8.6.
 - Declared the `ext-tokenizer` requirement (the class scanner uses `PhpToken`).
+- `nikic/fast-route` is a direct dependency (it was already required by `league/route`), used to validate routes.
 - Narrowed `psr/simple-cache` to `^3.0`, the only version every supported `league/route` release allows.
 - Bumped PHPUnit to 13.5.
 - Routes are cached as plain arrays (`handler`, `method`, `path`) instead of serialized `Route` objects. The default cache key is now `marekskopal_router.routes.<hash of the class directories>`, so builders scanning different directories no longer share an entry; entries under the old `routes` key are no longer read, and a cached value in the old format is rebuilt.
