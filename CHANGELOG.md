@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BC break:** `build()` throws on conflicting or undispatchable routes, which previously failed only at dispatch time.
 - **BC break:** PHP 8.4 or newer is required; support for PHP 8.3 is dropped.
 - CI tests PHP 8.4, 8.5 and 8.6.
+- Declared the `ext-tokenizer` requirement (the class scanner uses `PhpToken`).
 - Bumped PHPUnit to 13.5.
 - Routes are cached as plain arrays (`handler`, `method`, `path`) instead of serialized `Route` objects. The default cache key is now `marekskopal_router.routes`; entries under the old `routes` key are no longer read, and a cached value in the old format is rebuilt.
 
