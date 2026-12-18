@@ -6,16 +6,28 @@ namespace MarekSkopal\Router\Tests\Builder;
 
 use League\Route\Route;
 use League\Route\Router;
+use MarekSkopal\Router\Attribute\Route as RouteAttribute;
+use MarekSkopal\Router\Attribute\RouteGet;
 use MarekSkopal\Router\Builder\RouterBuilder;
+use MarekSkopal\Router\Provider\ClassRouteProvider;
+use MarekSkopal\Router\Provider\RouteProvider;
+use MarekSkopal\Router\Scanner\ClassScanner;
 use MarekSkopal\Router\Tests\TestFile\TestFileClassAndMethod;
 use MarekSkopal\Router\Tests\TestFile\TestFileOneClass;
 use MarekSkopal\Router\Tests\TestFile\TestFileOneMethod;
 use MarekSkopal\Router\Tests\TestFile\TestFileTwoMethod;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use Psr\SimpleCache\CacheInterface;
 use ReflectionClass;
 
 #[CoversClass(RouterBuilder::class)]
+#[UsesClass(RouteProvider::class)]
+#[UsesClass(ClassRouteProvider::class)]
+#[UsesClass(ClassScanner::class)]
+#[UsesClass(RouteAttribute::class)]
+#[UsesClass(RouteGet::class)]
 class RouterBuilderTest extends TestCase
 {
     public function testBuildReturnsRouter(): void
@@ -79,5 +91,63 @@ class RouterBuilderTest extends TestCase
         self::assertSame('/action-get-two', $pathsByHandler[TestFileTwoMethod::class . '::actionGetTwo']);
         self::assertSame('/test-one-class', $pathsByHandler[TestFileClassAndMethod::class . '::__invoke']);
         self::assertSame('/action', $pathsByHandler[TestFileClassAndMethod::class . '::action']);
+    }
+
+    public function testBuildStoresDiscoveredRoutesInCache(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects(self::once())->method('get')->with('routes')->willReturn(null);
+        $cache->expects(self::once())
+            ->method('set')
+            ->with('routes', self::callback(static fn (mixed $routes): bool => is_array($routes) && count($routes) === 8))
+            ->willReturn(true);
+
+        $router = (new RouterBuilder())
+            ->setClassDirectories([__DIR__ . '/../TestFile'])
+            ->setCache($cache)
+            ->build();
+
+        self::assertCount(8, $this->getRoutes($router));
+    }
+
+    public function testBuildUsesCachedRoutesWithoutScanning(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects(self::once())
+            ->method('get')
+            ->with('routes')
+            ->willReturn([TestFileOneClass::class . '::__invoke' => new RouteGet('/cached')]);
+        $cache->expects(self::never())->method('set');
+
+        $router = (new RouterBuilder())
+            ->setClassDirectories([__DIR__ . '/../TestFile'])
+            ->setCache($cache)
+            ->build();
+
+        $routes = $this->getRoutes($router);
+        self::assertCount(1, $routes);
+        self::assertSame('/cached', $routes[0]->getPath());
+    }
+
+    public function testBuildUsesCustomCacheKey(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects(self::once())->method('get')->with('custom-key')->willReturn(null);
+        $cache->expects(self::once())->method('set')->with('custom-key', self::isArray())->willReturn(true);
+
+        (new RouterBuilder())
+            ->setClassDirectories([__DIR__ . '/../TestFile'])
+            ->setCache($cache)
+            ->setCacheKey('custom-key')
+            ->build();
+    }
+
+    /** @return list<Route> */
+    private function getRoutes(Router $router): array
+    {
+        /** @var list<Route> $routes */
+        $routes = (new ReflectionClass($router))->getProperty('routes')->getValue($router);
+
+        return $routes;
     }
 }
