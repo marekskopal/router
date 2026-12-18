@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-18
+
 ### Fixed
 - A single-segment namespace (`namespace App;`) was skipped by the class scanner, which then used the next qualified name in the file (often a `use` statement) as the namespace. Classes in the global namespace got a leading backslash, and the second block of braced namespaces kept the first block's namespace.
 - Attributes other than `Route` were instantiated during the scan, so an attribute whose class is not installed crashed the build.
@@ -63,7 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Route attribute discovery on both classes and methods.
 - Route caching via a PSR-16 `CacheInterface`.
 
-[Unreleased]: https://github.com/marekskopal/router/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/marekskopal/router/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/marekskopal/router/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/marekskopal/router/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/marekskopal/router/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/marekskopal/router/compare/v1.0.1...v1.1.0
