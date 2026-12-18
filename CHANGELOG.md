@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Route attributes are repeatable: one method or class can carry several routes (e.g. `GET` and `HEAD`, or two paths).
+- `RouteConflictException` when two different handlers are registered for the same method and path (paths are compared the way league/route normalizes them, so `users` and `/users` collide).
+- `InvalidRouteException` for routes that cannot be dispatched: on a non-public method, a class-level route without `__invoke()`, or a scanned class that cannot be autoloaded.
+
+### Changed
+- **BC break:** `RouteProvider::getRoutes()` and `ClassRouteProvider::getRoutes()` return `list<RouteDefinition>` instead of `array<string, Route>` keyed by handler. `RouterBuilder` usage is unchanged.
+- **BC break:** `build()` throws on conflicting or undispatchable routes, which previously failed only at dispatch time.
+- Routes are cached as plain arrays (`handler`, `method`, `path`) instead of serialized `Route` objects. The default cache key is now `marekskopal_router.routes`; entries under the old `routes` key are no longer read, and a cached value in the old format is rebuilt.
+
 ## [1.3.1] - 2026-12-18
 
 ### Fixed

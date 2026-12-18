@@ -7,7 +7,7 @@ namespace MarekSkopal\Router\Attribute;
 use Attribute;
 use MarekSkopal\Router\Enum\HttpMethodEnum;
 
-#[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD)]
+#[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Route
 {
     public function __construct(protected string $path, protected HttpMethodEnum $method = HttpMethodEnum::GET)

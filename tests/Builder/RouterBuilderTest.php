@@ -9,15 +9,16 @@ use League\Route\Router;
 use MarekSkopal\Router\Attribute\Route as RouteAttribute;
 use MarekSkopal\Router\Attribute\RouteGet;
 use MarekSkopal\Router\Builder\RouterBuilder;
+use MarekSkopal\Router\Exception\RouteConflictException;
 use MarekSkopal\Router\Provider\ClassRouteProvider;
 use MarekSkopal\Router\Provider\RouteProvider;
+use MarekSkopal\Router\Route\RouteDefinition;
 use MarekSkopal\Router\Scanner\ClassScanner;
 use MarekSkopal\Router\Tests\Fixture\External\ExternalBaseController;
 use MarekSkopal\Router\Tests\Fixture\Inheritance\ChildController;
 use MarekSkopal\Router\Tests\Fixture\Inheritance\ConcreteController;
 use MarekSkopal\Router\Tests\Fixture\Inheritance\ParentController;
 use MarekSkopal\Router\Tests\Fixture\InheritedFromExternal\ExternalChildController;
-use MarekSkopal\Router\Tests\Fixture\MissingInvoke\MissingInvokeController;
 use MarekSkopal\Router\Tests\TestFile\TestFileClassAndMethod;
 use MarekSkopal\Router\Tests\TestFile\TestFileOneClass;
 use MarekSkopal\Router\Tests\TestFile\TestFileOneMethod;
@@ -35,6 +36,7 @@ use ReflectionClass;
 #[UsesClass(ClassScanner::class)]
 #[UsesClass(RouteAttribute::class)]
 #[UsesClass(RouteGet::class)]
+#[UsesClass(RouteDefinition::class)]
 class RouterBuilderTest extends TestCase
 {
     public function testBuildReturnsRouter(): void
@@ -103,10 +105,10 @@ class RouterBuilderTest extends TestCase
     public function testBuildStoresDiscoveredRoutesInCache(): void
     {
         $cache = $this->createMock(CacheInterface::class);
-        $cache->expects(self::once())->method('get')->with('routes')->willReturn(null);
+        $cache->expects(self::once())->method('get')->with('marekskopal_router.routes')->willReturn(null);
         $cache->expects(self::once())
             ->method('set')
-            ->with('routes', self::callback(static fn (mixed $routes): bool => is_array($routes) && count($routes) === 8))
+            ->with('marekskopal_router.routes', self::callback(fn (mixed $routes): bool => $this->isScalarRouteList($routes, 8)))
             ->willReturn(true);
 
         $router = (new RouterBuilder())
@@ -122,8 +124,8 @@ class RouterBuilderTest extends TestCase
         $cache = $this->createMock(CacheInterface::class);
         $cache->expects(self::once())
             ->method('get')
-            ->with('routes')
-            ->willReturn([TestFileOneClass::class . '::__invoke' => new RouteGet('/cached')]);
+            ->with('marekskopal_router.routes')
+            ->willReturn([['handler' => TestFileOneClass::class . '::__invoke', 'method' => 'GET', 'path' => '/cached']]);
         $cache->expects(self::never())->method('set');
 
         $router = (new RouterBuilder())
@@ -153,24 +155,27 @@ class RouterBuilderTest extends TestCase
     public static function invalidCacheValues(): array
     {
         return [
+            'legacy format with Route objects' => [[TestFileOneClass::class . '::__invoke' => new RouteGet('/cached')]],
             'not an array' => ['corrupted'],
             'false from cache backend' => [false],
-            'list instead of handler map' => [[new RouteGet('/cached')]],
-            'non-route value' => [[TestFileOneClass::class . '::__invoke' => '/cached']],
-            'incomplete class' => [[TestFileOneClass::class . '::__invoke' => unserialize('O:12:"Missing\\Route":0:{}')]],
+            'list with non-array item' => [['oops']],
+            'missing path' => [[['handler' => 'A::b', 'method' => 'GET']]],
+            'non-string handler' => [[['handler' => 1, 'method' => 'GET', 'path' => '/x']]],
+            'unknown method' => [[['handler' => 'A::b', 'method' => 'TRACE', 'path' => '/x']]],
+            'incomplete class' => [[unserialize('O:12:"Missing\\Item":0:{}')]],
         ];
     }
 
     #[DataProvider('invalidCacheValues')]
     public function testInvalidCachedValueIsRebuiltInsteadOfFailing(mixed $cachedValue): void
     {
-        // Regression: the cached value was trusted blindly, so anything but an array of Route objects
-        // ended in a fatal error.
+        // Regression: the cached value was trusted blindly, so anything but the expected
+        // array of Route objects ended in a fatal error.
         $cache = $this->createMock(CacheInterface::class);
         $cache->expects(self::once())->method('get')->willReturn($cachedValue);
         $cache->expects(self::once())
             ->method('set')
-            ->with('routes', self::callback(static fn (mixed $routes): bool => is_array($routes) && count($routes) === 8))
+            ->with('marekskopal_router.routes', self::callback(fn (mixed $routes): bool => $this->isScalarRouteList($routes, 8)))
             ->willReturn(true);
 
         $router = (new RouterBuilder())
@@ -181,10 +186,33 @@ class RouterBuilderTest extends TestCase
         self::assertCount(8, $this->getRoutes($router));
     }
 
+    public function testEmptyCachedRouteListIsUsed(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects(self::once())->method('get')->willReturn([]);
+        $cache->expects(self::never())->method('set');
+
+        $router = (new RouterBuilder())
+            ->setClassDirectories([__DIR__ . '/../TestFile'])
+            ->setCache($cache)
+            ->build();
+
+        self::assertSame([], $this->getRoutes($router));
+    }
+
+    public function testConflictingRoutesThrow(): void
+    {
+        // The fixtures register "/same" and "same", which league/route both normalizes to "/same".
+        $this->expectException(RouteConflictException::class);
+        $this->expectExceptionMessage('Route "GET /same" is registered by both');
+
+        (new RouterBuilder())
+            ->setClassDirectories([__DIR__ . '/../Fixture/Conflict'])
+            ->build();
+    }
+
     public function testInheritedRoutesAreRegisteredOnce(): void
     {
-        // Regression: inherited routes were registered under the parent and again under every subclass,
-        // which made league/route reject the duplicate ("Cannot register two routes matching") at dispatch.
         self::assertSame([
             '/base' => ConcreteController::class . '::baseAction',
             '/child' => ChildController::class . '::childAction',
@@ -206,14 +234,6 @@ class RouterBuilderTest extends TestCase
         );
     }
 
-    public function testClassRouteWithoutInvokeDoesNotBreakTheBuild(): void
-    {
-        self::assertSame(
-            ['/missing-invoke' => MissingInvokeController::class . '::__invoke'],
-            $this->getHandlersByPath([__DIR__ . '/../Fixture/MissingInvoke']),
-        );
-    }
-
     /**
      * @param list<string> $classDirectories
      * @return array<string,string>
@@ -232,6 +252,21 @@ class RouterBuilderTest extends TestCase
         ksort($handlersByPath);
 
         return $handlersByPath;
+    }
+
+    private function isScalarRouteList(mixed $routes, int $expectedCount): bool
+    {
+        if (!is_array($routes) || !array_is_list($routes) || count($routes) !== $expectedCount) {
+            return false;
+        }
+
+        foreach ($routes as $route) {
+            if (!is_array($route) || array_filter($route, static fn (mixed $value): bool => !is_string($value)) !== []) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @return list<Route> */

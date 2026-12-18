@@ -15,5 +15,7 @@
     </rule>
     <rule ref="SlevomatCodingStandard.Files.TypeNameMatchesFileName.NoMatchBetweenTypeNameAndFileName">
         <exclude-pattern>tests/TestFile/TestFileTwoClass.php</exclude-pattern>
+        <!-- Deliberately outside the PSR-4 namespace so it cannot be autoloaded -->
+        <exclude-pattern>tests/Fixture/Unloadable/*</exclude-pattern>
     </rule>
 </ruleset>

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MarekSkopal\Router\Provider;
 
-use MarekSkopal\Router\Attribute\Route;
+use MarekSkopal\Router\Exception\InvalidRouteException;
+use MarekSkopal\Router\Route\RouteDefinition;
 use MarekSkopal\Router\Scanner\ClassScanner;
 use Nette\Utils\Finder;
 
@@ -14,7 +15,7 @@ class RouteProvider
     {
     }
 
-    /** @return array<string,Route> */
+    /** @return list<RouteDefinition> */
     public function getRoutes(): array
     {
         $routes = [];
@@ -22,11 +23,19 @@ class RouteProvider
         $phpFiles = Finder::findFiles($this->directory . '/**/*.php');
 
         foreach ($phpFiles as $phpFile) {
-            $classScanner = new ClassScanner($phpFile->getPathname());
+            $filePath = $phpFile->getPathname();
 
-            foreach ($classScanner->findClasses() as $class) {
-                foreach ((new ClassRouteProvider($class))->getRoutes() as $handler => $route) {
-                    $routes[$handler] = $route;
+            foreach ((new ClassScanner($filePath))->findClasses() as $class) {
+                if (!class_exists($class)) {
+                    throw new InvalidRouteException(sprintf(
+                        'Class %s found in %s cannot be autoloaded. Check that its namespace matches the autoloader configuration.',
+                        $class,
+                        $filePath,
+                    ));
+                }
+
+                foreach ((new ClassRouteProvider($class))->getRoutes() as $route) {
+                    $routes[] = $route;
                 }
             }
         }

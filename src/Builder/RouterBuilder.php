@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace MarekSkopal\Router\Builder;
 
 use League\Route\Router;
-use MarekSkopal\Router\Attribute\Route;
+use MarekSkopal\Router\Exception\RouteConflictException;
 use MarekSkopal\Router\Provider\RouteProvider;
+use MarekSkopal\Router\Route\RouteDefinition;
 use Psr\SimpleCache\CacheInterface;
 use ReflectionMethod;
 
 class RouterBuilder
 {
-    private const CacheKey = 'routes';
+    private const CacheKey = 'marekskopal_router.routes';
 
     /** @var list<string> */
     private array $classDirectories = [];
@@ -26,24 +27,14 @@ class RouterBuilder
         $router = new Router();
 
         $routes = $this->getCachedRoutes();
-        if ($routes !== null) {
-            $this->mapRoutes($router, $routes);
-
-            return $router;
+        if ($routes === null) {
+            $routes = $this->discoverRoutes();
+            $this->cache?->set($this->cacheKey, array_map(static fn (RouteDefinition $route): array => $route->toArray(), $routes));
         }
 
-        $allRoutes = [];
-
-        foreach ($this->classDirectories as $classDirectory) {
-            foreach ((new RouteProvider($classDirectory))->getRoutes() as $handler => $route) {
-                $allRoutes[$handler] = $route;
-            }
+        foreach ($routes as $route) {
+            $router->map(method: $route->method->value, path: $route->path, handler: $route->handler);
         }
-
-        $allRoutes = $this->removeInheritedDuplicates($allRoutes);
-
-        $this->mapRoutes($router, $allRoutes);
-        $this->cache?->set($this->cacheKey, $allRoutes);
 
         return $router;
     }
@@ -71,71 +62,91 @@ class RouterBuilder
     }
 
     /**
-     * Returns null on a cache miss and also when the cached value is not a valid route array
-     * (corrupted entry, foreign value under the same key), so the routes are rebuilt instead of failing.
+     * Returns null on a cache miss and also when the cached value is not a valid route list
+     * (corrupted entry, foreign value under the same key, or a format written by an older version),
+     * so the routes are rebuilt instead of failing.
      *
-     * @return array<string,Route>|null
+     * @return list<RouteDefinition>|null
      */
     private function getCachedRoutes(): ?array
     {
         $cached = $this->cache?->get($this->cacheKey);
-        if (!is_array($cached)) {
+        if (!is_array($cached) || !array_is_list($cached)) {
             return null;
         }
 
         $routes = [];
-        foreach ($cached as $handler => $route) {
-            if (!is_string($handler) || !$route instanceof Route) {
+        foreach ($cached as $item) {
+            $route = RouteDefinition::fromArray($item);
+            if ($route === null) {
                 return null;
             }
 
-            $routes[$handler] = $route;
+            $routes[] = $route;
         }
 
         return $routes;
+    }
+
+    /** @return list<RouteDefinition> */
+    private function discoverRoutes(): array
+    {
+        $routes = [];
+        foreach ($this->classDirectories as $classDirectory) {
+            foreach ((new RouteProvider($classDirectory))->getRoutes() as $route) {
+                $routes[] = $route;
+            }
+        }
+
+        /** @var array<string,RouteDefinition> $routesByMatchKey */
+        $routesByMatchKey = [];
+
+        foreach ($this->removeInheritedDuplicates($routes) as $route) {
+            $matchKey = $route->getMatchKey();
+            $existing = $routesByMatchKey[$matchKey] ?? null;
+
+            if ($existing === null) {
+                $routesByMatchKey[$matchKey] = $route;
+
+                continue;
+            }
+
+            // The same directory listed twice yields the very same route: keep one
+            if ($existing->handler === $route->handler) {
+                continue;
+            }
+
+            throw new RouteConflictException(sprintf(
+                'Route "%s" is registered by both %s and %s.',
+                $matchKey,
+                $existing->handler,
+                $route->handler,
+            ));
+        }
+
+        return array_values($routesByMatchKey);
     }
 
     /**
      * A subclass inherits the routed methods of its parent. When the parent registers the same route itself,
-     * the subclass copy is dropped; registering both made league/route reject the duplicate at dispatch.
-     * The subclass keeps the route when the parent is not registered (abstract or outside the scanned directories).
+     * the subclass copy is dropped. The subclass keeps the route when the parent is not registered
+     * (abstract or outside the scanned directories).
      *
-     * @param array<string,Route> $routes
-     * @return array<string,Route>
+     * @param list<RouteDefinition> $routes
+     * @return list<RouteDefinition>
      */
     private function removeInheritedDuplicates(array $routes): array
     {
-        foreach ($routes as $handler => $route) {
-            [$class, $method] = explode('::', $handler, 2) + [1 => ''];
-            if (!method_exists($class, $method)) {
-                continue;
-            }
-
-            $declaringHandler = (new ReflectionMethod($class, $method))->getDeclaringClass()->getName() . '::' . $method;
-            $declaringRoute = $routes[$declaringHandler] ?? null;
-
-            if (
-                $declaringHandler !== $handler
-                && $declaringRoute !== null
-                && $declaringRoute->getMethod() === $route->getMethod()
-                && $declaringRoute->getPath() === $route->getPath()
-            ) {
-                unset($routes[$handler]);
-            }
+        $registered = [];
+        foreach ($routes as $route) {
+            $registered[$route->handler . ' ' . $route->getMatchKey()] = true;
         }
 
-        return $routes;
-    }
+        return array_values(array_filter($routes, static function (RouteDefinition $route) use ($registered): bool {
+            [$class, $method] = explode('::', $route->handler, 2) + [1 => ''];
+            $declaringClass = (new ReflectionMethod($class, $method))->getDeclaringClass()->getName();
 
-    /** @param array<string,Route> $routes */
-    private function mapRoutes(Router $router, array $routes): void
-    {
-        foreach ($routes as $classWithMethod => $routeAttribute) {
-            $router->map(
-                method: $routeAttribute->getMethod()->value,
-                path: $routeAttribute->getPath(),
-                handler: $classWithMethod,
-            );
-        }
+            return $declaringClass === $class || !isset($registered[$declaringClass . '::' . $method . ' ' . $route->getMatchKey()]);
+        }));
     }
 }

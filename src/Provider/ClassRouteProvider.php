@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarekSkopal\Router\Provider;
 
 use MarekSkopal\Router\Attribute\Route;
+use MarekSkopal\Router\Exception\InvalidRouteException;
+use MarekSkopal\Router\Route\RouteDefinition;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
@@ -24,7 +26,7 @@ class ClassRouteProvider
     /**
      * Abstract classes yield no routes: their routed methods are registered through their concrete subclasses.
      *
-     * @return array<string,Route>
+     * @return list<RouteDefinition>
      */
     public function getRoutes(): array
     {
@@ -32,35 +34,42 @@ class ClassRouteProvider
             return [];
         }
 
-        $routes = $this->getClassRoutes();
-
-        foreach ($this->getMethodRoutes() as $handler => $route) {
-            $routes[$handler] = $route;
-        }
-
-        return $routes;
+        return [...$this->getClassRoutes(), ...$this->getMethodRoutes()];
     }
 
-    /** @return array<string,Route> */
+    /** @return list<RouteDefinition> */
     private function getClassRoutes(): array
     {
         $routes = [];
 
         foreach ($this->getRouteAttributes($this->reflectionClass) as $route) {
-            $routes[$this->className . '::__invoke'] = $route;
+            $routes[] = new RouteDefinition($this->className . '::__invoke', $route->getMethod(), $route->getPath());
+        }
+
+        if ($routes !== [] && !$this->reflectionClass->hasMethod('__invoke')) {
+            throw new InvalidRouteException(sprintf(
+                'Class %s has a class-level Route attribute but no __invoke() method.',
+                $this->className,
+            ));
         }
 
         return $routes;
     }
 
-    /** @return array<string,Route> */
+    /** @return list<RouteDefinition> */
     private function getMethodRoutes(): array
     {
         $routes = [];
 
         foreach ($this->reflectionClass->getMethods() as $method) {
+            $handler = $this->className . '::' . $method->getName();
+
             foreach ($this->getRouteAttributes($method) as $route) {
-                $routes[$this->className . '::' . $method->getName()] = $route;
+                if (!$method->isPublic()) {
+                    throw new InvalidRouteException(sprintf('Route method %s() must be public.', $handler));
+                }
+
+                $routes[] = new RouteDefinition($handler, $route->getMethod(), $route->getPath());
             }
         }
 

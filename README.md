@@ -51,6 +51,27 @@ class MyAction
 }
 ```
 
+Route attributes are repeatable, so one handler can serve several methods or paths.
+
+```php
+use MarekSkopal\Router\Attribute\RouteGet;
+use MarekSkopal\Router\Attribute\RouteHead;
+
+class MyController
+{
+    #[RouteGet('/api/status')]
+    #[RouteHead('/api/status')]
+    public function status(): void
+    {
+    }
+}
+```
+
+### Validation
+
+- Routed methods must be public, and a class-level route needs an `__invoke()` method. Otherwise `build()` throws `InvalidRouteException`. It is also thrown when a class found in the class directories cannot be autoloaded.
+- Two different handlers for the same method and path make `build()` throw `RouteConflictException`.
+
 ### Inheritance
 
 A routed method declared on a parent class is registered once, for the class that declares it. When the parent is abstract or lives outside the class directories, its concrete subclasses get the route instead.
@@ -61,4 +82,4 @@ Every class found in the class directories is loaded through the autoloader, so 
 
 ### Cache
 
-Without a cache, the class directories are scanned on every `build()`. In production, set a cache: routes are then read from it until the entry is cleared, so clear it on deploy.
+Without a cache, the class directories are scanned on every `build()`. In production, set a cache: routes are then read from it until the entry is cleared, so clear it on deploy. The routes are stored as plain arrays under the key `marekskopal_router.routes` (change it with `setCacheKey()`).
