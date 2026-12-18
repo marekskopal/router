@@ -66,7 +66,8 @@ class ClassRouteProviderTest extends TestCase
             ['GET /parent ' . ParentController::class . '::parentAction'],
             $this->describe(new ClassRouteProvider(ParentController::class)->getRoutes()),
         );
-        self::assertSame(
+        // getMethods() orders trait and inherited methods differently across PHP versions
+        self::assertEqualsCanonicalizing(
             [
                 'GET /child ' . ChildController::class . '::childAction',
                 'GET /trait ' . ChildController::class . '::traitAction',
