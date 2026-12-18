@@ -13,14 +13,14 @@ use ReflectionMethod;
 
 class RouterBuilder
 {
-    private const string CacheKey = 'marekskopal_router.routes';
+    private const string CacheKeyPrefix = 'marekskopal_router.routes.';
 
     /** @var list<string> */
     private array $classDirectories = [];
 
     private ?CacheInterface $cache = null;
 
-    private string $cacheKey = self::CacheKey;
+    private ?string $cacheKey = null;
 
     public function build(): Router
     {
@@ -29,7 +29,7 @@ class RouterBuilder
         $routes = $this->getCachedRoutes();
         if ($routes === null) {
             $routes = $this->discoverRoutes();
-            $this->cache?->set($this->cacheKey, array_map(static fn (RouteDefinition $route): array => $route->toArray(), $routes));
+            $this->cache?->set($this->getCacheKey(), array_map(static fn (RouteDefinition $route): array => $route->toArray(), $routes));
         }
 
         foreach ($routes as $route) {
@@ -54,11 +54,31 @@ class RouterBuilder
         return $this;
     }
 
+    /** Overrides the default key, which is derived from the class directories. */
     public function setCacheKey(string $cacheKey): self
     {
         $this->cacheKey = $cacheKey;
 
         return $this;
+    }
+
+    /**
+     * Builders scanning different directories must not share one cache entry, so the default key
+     * includes a hash of the (resolved) class directories.
+     */
+    private function getCacheKey(): string
+    {
+        if ($this->cacheKey !== null) {
+            return $this->cacheKey;
+        }
+
+        $directories = [];
+        foreach ($this->classDirectories as $directory) {
+            $resolved = realpath($directory);
+            $directories[] = $resolved !== false ? $resolved : $directory;
+        }
+
+        return self::CacheKeyPrefix . hash('xxh128', implode("\0", $directories));
     }
 
     /**
@@ -70,7 +90,7 @@ class RouterBuilder
      */
     private function getCachedRoutes(): ?array
     {
-        $cached = $this->cache?->get($this->cacheKey);
+        $cached = $this->cache?->get($this->getCacheKey());
         if (!is_array($cached) || !array_is_list($cached)) {
             return null;
         }

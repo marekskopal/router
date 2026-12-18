@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Declared the `ext-tokenizer` requirement (the class scanner uses `PhpToken`).
 - Narrowed `psr/simple-cache` to `^3.0`, the only version every supported `league/route` release allows.
 - Bumped PHPUnit to 13.5.
-- Routes are cached as plain arrays (`handler`, `method`, `path`) instead of serialized `Route` objects. The default cache key is now `marekskopal_router.routes`; entries under the old `routes` key are no longer read, and a cached value in the old format is rebuilt.
+- Routes are cached as plain arrays (`handler`, `method`, `path`) instead of serialized `Route` objects. The default cache key is now `marekskopal_router.routes.<hash of the class directories>`, so builders scanning different directories no longer share an entry; entries under the old `routes` key are no longer read, and a cached value in the old format is rebuilt.
 
 ## [1.3.1] - 2026-12-18
 

@@ -30,7 +30,7 @@ This is a PHP library (`marekskopal/router`) that extends `league/route` with PH
 
 **Data flow:** `RouterBuilder` → `RouteProvider` → `ClassScanner` + `ClassRouteProvider` → `league/route` Router
 
-- **`RouterBuilder`** (`src/Builder/`) — Entry point. Accepts class directories and optional PSR `CacheInterface`. On `build()`, discovers routes and maps them to a `League\Route\Router` instance. Drops a subclass's copy of an inherited route when the declaring class registers the same route itself, then rejects method+path conflicts (`RouteConflictException`). If a cache is provided, routes are stored as plain arrays under key `'marekskopal_router.routes'`; an invalid cached value triggers a rebuild.
+- **`RouterBuilder`** (`src/Builder/`) — Entry point. Accepts class directories and optional PSR `CacheInterface`. On `build()`, discovers routes and maps them to a `League\Route\Router` instance. Drops a subclass's copy of an inherited route when the declaring class registers the same route itself, then rejects method+path conflicts (`RouteConflictException`). If a cache is provided, routes are stored as plain arrays under key `'marekskopal_router.routes.<hash of class directories>'` (or the `setCacheKey()` value); an invalid cached value triggers a rebuild.
 
 - **`RouteDefinition`** (`src/Route/`) — Scalar value object (handler, method, path) returned by the providers and used as the cache format.
 

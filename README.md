@@ -82,4 +82,4 @@ Every class found in the class directories is loaded through the autoloader, so 
 
 ### Cache
 
-Without a cache, the class directories are scanned on every `build()`. In production, set a cache: routes are then read from it until the entry is cleared, so clear it on deploy. The routes are stored as plain arrays under the key `marekskopal_router.routes` (change it with `setCacheKey()`).
+Without a cache, the class directories are scanned on every `build()`. In production, set a cache: routes are then read from it until the entry is cleared, so clear it on deploy. The routes are stored as plain arrays under a key derived from the class directories (`marekskopal_router.routes.<hash>`); set your own with `setCacheKey()`.

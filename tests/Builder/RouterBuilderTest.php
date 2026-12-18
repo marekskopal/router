@@ -39,6 +39,8 @@ use ReflectionClass;
 #[UsesClass(RouteDefinition::class)]
 class RouterBuilderTest extends TestCase
 {
+    private const string DefaultCacheKeyPattern = '/^marekskopal_router\.routes\.[0-9a-f]{32}$/';
+
     public function testBuildReturnsRouter(): void
     {
         $router = new RouterBuilder()
@@ -105,10 +107,13 @@ class RouterBuilderTest extends TestCase
     public function testBuildStoresDiscoveredRoutesInCache(): void
     {
         $cache = $this->createMock(CacheInterface::class);
-        $cache->expects(self::once())->method('get')->with('marekskopal_router.routes')->willReturn(null);
+        $cache->expects(self::once())->method('get')->with(self::matchesRegularExpression(self::DefaultCacheKeyPattern))->willReturn(null);
         $cache->expects(self::once())
             ->method('set')
-            ->with('marekskopal_router.routes', self::callback(fn (mixed $routes): bool => $this->isScalarRouteList($routes, 8)))
+            ->with(
+                self::matchesRegularExpression(self::DefaultCacheKeyPattern),
+                self::callback(fn (mixed $routes): bool => $this->isScalarRouteList($routes, 8)),
+            )
             ->willReturn(true);
 
         $router = new RouterBuilder()
@@ -124,7 +129,7 @@ class RouterBuilderTest extends TestCase
         $cache = $this->createMock(CacheInterface::class);
         $cache->expects(self::once())
             ->method('get')
-            ->with('marekskopal_router.routes')
+            ->with(self::matchesRegularExpression(self::DefaultCacheKeyPattern))
             ->willReturn([['handler' => TestFileOneClass::class . '::__invoke', 'method' => 'GET', 'path' => '/cached']]);
         $cache->expects(self::never())->method('set');
 
@@ -136,6 +141,20 @@ class RouterBuilderTest extends TestCase
         $routes = $this->getRoutes($router);
         self::assertCount(1, $routes);
         self::assertSame('/cached', $routes[0]->getPath());
+    }
+
+    public function testDefaultCacheKeyDependsOnClassDirectories(): void
+    {
+        $testFileDir = __DIR__ . '/../TestFile';
+        $inheritanceDir = __DIR__ . '/../Fixture/Inheritance';
+
+        $testFileKey = $this->getDefaultCacheKey([$testFileDir]);
+
+        self::assertMatchesRegularExpression(self::DefaultCacheKeyPattern, $testFileKey);
+        // Same directory spelled differently resolves to the same entry
+        self::assertSame($testFileKey, $this->getDefaultCacheKey([__DIR__ . '/../../tests/TestFile']));
+        self::assertNotSame($testFileKey, $this->getDefaultCacheKey([$inheritanceDir]));
+        self::assertNotSame($testFileKey, $this->getDefaultCacheKey([$testFileDir, $inheritanceDir]));
     }
 
     public function testBuildUsesCustomCacheKey(): void
@@ -175,7 +194,10 @@ class RouterBuilderTest extends TestCase
         $cache->expects(self::once())->method('get')->willReturn($cachedValue);
         $cache->expects(self::once())
             ->method('set')
-            ->with('marekskopal_router.routes', self::callback(fn (mixed $routes): bool => $this->isScalarRouteList($routes, 8)))
+            ->with(
+                self::matchesRegularExpression(self::DefaultCacheKeyPattern),
+                self::callback(fn (mixed $routes): bool => $this->isScalarRouteList($routes, 8)),
+            )
             ->willReturn(true);
 
         $router = new RouterBuilder()
@@ -266,6 +288,24 @@ class RouterBuilderTest extends TestCase
                     static fn (mixed $value): bool => is_string($value),
                 ),
             );
+    }
+
+    /** @param list<string> $classDirectories */
+    private function getDefaultCacheKey(array $classDirectories): string
+    {
+        $key = null;
+        $cache = self::createStub(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(static function (string $cacheKey) use (&$key): array {
+            $key = $cacheKey;
+
+            return [];
+        });
+
+        new RouterBuilder()->setClassDirectories($classDirectories)->setCache($cache)->build();
+
+        self::assertIsString($key);
+
+        return $key;
     }
 
     /** @return list<Route> */
