@@ -33,7 +33,7 @@ class RouteProviderTest extends TestCase
     {
         $handlers = array_map(
             static fn (RouteDefinition $route): string => $route->handler,
-            (new RouteProvider(__DIR__ . '/../TestFile'))->getRoutes(),
+            new RouteProvider(__DIR__ . '/../TestFile')->getRoutes(),
         );
 
         $this->assertCount(8, $handlers);
@@ -52,6 +52,6 @@ class RouteProviderTest extends TestCase
         $this->expectException(InvalidRouteException::class);
         $this->expectExceptionMessage('Class RouterFixture\NotAutoloadable\UnloadableController found in');
 
-        (new RouteProvider(__DIR__ . '/../Fixture/Unloadable'))->getRoutes();
+        new RouteProvider(__DIR__ . '/../Fixture/Unloadable')->getRoutes();
     }
 }

@@ -41,7 +41,7 @@ class RouterBuilderTest extends TestCase
 {
     public function testBuildReturnsRouter(): void
     {
-        $router = (new RouterBuilder())
+        $router = new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../TestFile'])
             ->build();
 
@@ -50,12 +50,12 @@ class RouterBuilderTest extends TestCase
 
     public function testBuildRegistersAllRoutes(): void
     {
-        $router = (new RouterBuilder())
+        $router = new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../TestFile'])
             ->build();
 
         /** @var Route[] $routes */
-        $routes = (new ReflectionClass($router))->getProperty('routes')->getValue($router);
+        $routes = new ReflectionClass($router)->getProperty('routes')->getValue($router);
         self::assertIsArray($routes);
 
         self::assertCount(8, $routes);
@@ -66,12 +66,12 @@ class RouterBuilderTest extends TestCase
         $testFileDir = __DIR__ . '/../TestFile';
 
         // Same directory twice: identical class+method keys are merged, so count stays 8
-        $router = (new RouterBuilder())
+        $router = new RouterBuilder()
             ->setClassDirectories([$testFileDir, $testFileDir])
             ->build();
 
         /** @var Route[] $routes */
-        $routes = (new ReflectionClass($router))->getProperty('routes')->getValue($router);
+        $routes = new ReflectionClass($router)->getProperty('routes')->getValue($router);
         self::assertIsArray($routes);
 
         self::assertCount(8, $routes);
@@ -79,17 +79,17 @@ class RouterBuilderTest extends TestCase
 
     public function testBuildRegistersCorrectPaths(): void
     {
-        $router = (new RouterBuilder())
+        $router = new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../TestFile'])
             ->build();
 
         /** @var Route[] $routes */
-        $routes = (new ReflectionClass($router))->getProperty('routes')->getValue($router);
+        $routes = new ReflectionClass($router)->getProperty('routes')->getValue($router);
         self::assertIsArray($routes);
 
         $pathsByHandler = [];
         foreach ($routes as $route) {
-            $handler = (new ReflectionClass($route))->getProperty('handler')->getValue($route);
+            $handler = new ReflectionClass($route)->getProperty('handler')->getValue($route);
             self::assertIsString($handler);
             $pathsByHandler[$handler] = $route->getPath();
         }
@@ -111,7 +111,7 @@ class RouterBuilderTest extends TestCase
             ->with('marekskopal_router.routes', self::callback(fn (mixed $routes): bool => $this->isScalarRouteList($routes, 8)))
             ->willReturn(true);
 
-        $router = (new RouterBuilder())
+        $router = new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../TestFile'])
             ->setCache($cache)
             ->build();
@@ -128,7 +128,7 @@ class RouterBuilderTest extends TestCase
             ->willReturn([['handler' => TestFileOneClass::class . '::__invoke', 'method' => 'GET', 'path' => '/cached']]);
         $cache->expects(self::never())->method('set');
 
-        $router = (new RouterBuilder())
+        $router = new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../TestFile'])
             ->setCache($cache)
             ->build();
@@ -144,7 +144,7 @@ class RouterBuilderTest extends TestCase
         $cache->expects(self::once())->method('get')->with('custom-key')->willReturn(null);
         $cache->expects(self::once())->method('set')->with('custom-key', self::isArray())->willReturn(true);
 
-        (new RouterBuilder())
+        new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../TestFile'])
             ->setCache($cache)
             ->setCacheKey('custom-key')
@@ -178,7 +178,7 @@ class RouterBuilderTest extends TestCase
             ->with('marekskopal_router.routes', self::callback(fn (mixed $routes): bool => $this->isScalarRouteList($routes, 8)))
             ->willReturn(true);
 
-        $router = (new RouterBuilder())
+        $router = new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../TestFile'])
             ->setCache($cache)
             ->build();
@@ -192,7 +192,7 @@ class RouterBuilderTest extends TestCase
         $cache->expects(self::once())->method('get')->willReturn([]);
         $cache->expects(self::never())->method('set');
 
-        $router = (new RouterBuilder())
+        $router = new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../TestFile'])
             ->setCache($cache)
             ->build();
@@ -206,7 +206,7 @@ class RouterBuilderTest extends TestCase
         $this->expectException(RouteConflictException::class);
         $this->expectExceptionMessage('Route "GET /same" is registered by both');
 
-        (new RouterBuilder())
+        new RouterBuilder()
             ->setClassDirectories([__DIR__ . '/../Fixture/Conflict'])
             ->build();
     }
@@ -240,11 +240,11 @@ class RouterBuilderTest extends TestCase
      */
     private function getHandlersByPath(array $classDirectories): array
     {
-        $router = (new RouterBuilder())->setClassDirectories($classDirectories)->build();
+        $router = new RouterBuilder()->setClassDirectories($classDirectories)->build();
 
         $handlersByPath = [];
         foreach ($this->getRoutes($router) as $route) {
-            $handler = (new ReflectionClass($route))->getProperty('handler')->getValue($route);
+            $handler = new ReflectionClass($route)->getProperty('handler')->getValue($route);
             self::assertIsString($handler);
             $handlersByPath[$route->getPath()] = $handler;
         }
@@ -256,24 +256,23 @@ class RouterBuilderTest extends TestCase
 
     private function isScalarRouteList(mixed $routes, int $expectedCount): bool
     {
-        if (!is_array($routes) || !array_is_list($routes) || count($routes) !== $expectedCount) {
-            return false;
-        }
-
-        foreach ($routes as $route) {
-            if (!is_array($route) || array_filter($route, static fn (mixed $value): bool => !is_string($value)) !== []) {
-                return false;
-            }
-        }
-
-        return true;
+        return is_array($routes)
+            && array_is_list($routes)
+            && count($routes) === $expectedCount
+            && array_all(
+                $routes,
+                static fn (mixed $route): bool => is_array($route) && array_all(
+                    $route,
+                    static fn (mixed $value): bool => is_string($value),
+                ),
+            );
     }
 
     /** @return list<Route> */
     private function getRoutes(Router $router): array
     {
         /** @var list<Route> $routes */
-        $routes = (new ReflectionClass($router))->getProperty('routes')->getValue($router);
+        $routes = new ReflectionClass($router)->getProperty('routes')->getValue($router);
 
         return $routes;
     }

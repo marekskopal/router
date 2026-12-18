@@ -41,7 +41,7 @@ class ClassScannerTest extends TestCase
     {
         // Regression: a single-segment namespace used to be skipped and replaced by the next qualified name
         // in the file (e.g. from a `use` statement), and global classes got a leading backslash.
-        self::assertSame($expectedClasses, (new ClassScanner($filePath))->findClasses());
+        self::assertSame($expectedClasses, new ClassScanner($filePath)->findClasses());
     }
 
     public function testFindClassesInCodeIgnoresClassConstantAndAnonymousClass(): void

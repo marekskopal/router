@@ -25,7 +25,7 @@ class RouteProvider
         foreach ($phpFiles as $phpFile) {
             $filePath = $phpFile->getPathname();
 
-            foreach ((new ClassScanner($filePath))->findClasses() as $class) {
+            foreach (new ClassScanner($filePath)->findClasses() as $class) {
                 if (!class_exists($class)) {
                     throw new InvalidRouteException(sprintf(
                         'Class %s found in %s cannot be autoloaded. Check that its namespace matches the autoloader configuration.',
@@ -34,7 +34,7 @@ class RouteProvider
                     ));
                 }
 
-                foreach ((new ClassRouteProvider($class))->getRoutes() as $route) {
+                foreach (new ClassRouteProvider($class)->getRoutes() as $route) {
                     $routes[] = $route;
                 }
             }

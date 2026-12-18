@@ -46,6 +46,6 @@ class RouteDefinitionTest extends TestCase
     #[TestWith(['//users', 'GET /users'])]
     public function testMatchKeyNormalizesLeadingSlashLikeLeagueRoute(string $path, string $expected): void
     {
-        self::assertSame($expected, (new RouteDefinition('A::b', HttpMethodEnum::GET, $path))->getMatchKey());
+        self::assertSame($expected, new RouteDefinition('A::b', HttpMethodEnum::GET, $path)->getMatchKey());
     }
 }

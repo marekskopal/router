@@ -13,7 +13,7 @@ use ReflectionMethod;
 
 class RouterBuilder
 {
-    private const CacheKey = 'marekskopal_router.routes';
+    private const string CacheKey = 'marekskopal_router.routes';
 
     /** @var list<string> */
     private array $classDirectories = [];
@@ -93,7 +93,7 @@ class RouterBuilder
     {
         $routes = [];
         foreach ($this->classDirectories as $classDirectory) {
-            foreach ((new RouteProvider($classDirectory))->getRoutes() as $route) {
+            foreach (new RouteProvider($classDirectory)->getRoutes() as $route) {
                 $routes[] = $route;
             }
         }
@@ -144,7 +144,7 @@ class RouterBuilder
 
         return array_values(array_filter($routes, static function (RouteDefinition $route) use ($registered): bool {
             [$class, $method] = explode('::', $route->handler, 2) + [1 => ''];
-            $declaringClass = (new ReflectionMethod($class, $method))->getDeclaringClass()->getName();
+            $declaringClass = new ReflectionMethod($class, $method)->getDeclaringClass()->getName();
 
             return $declaringClass === $class || !isset($registered[$declaringClass . '::' . $method . ' ' . $route->getMatchKey()]);
         }));

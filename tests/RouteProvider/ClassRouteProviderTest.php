@@ -56,7 +56,7 @@ class ClassRouteProviderTest extends TestCase
     ])]
     public function testGetRoutes(string $class, array $expectedRoutes): void
     {
-        self::assertSame($expectedRoutes, $this->describe((new ClassRouteProvider($class))->getRoutes()));
+        self::assertSame($expectedRoutes, $this->describe(new ClassRouteProvider($class)->getRoutes()));
     }
 
     public function testSubclassIncludesInheritedAndTraitRoutes(): void
@@ -64,7 +64,7 @@ class ClassRouteProviderTest extends TestCase
         // Duplicates with the declaring class are removed by RouterBuilder, which sees every scanned class.
         self::assertSame(
             ['GET /parent ' . ParentController::class . '::parentAction'],
-            $this->describe((new ClassRouteProvider(ParentController::class))->getRoutes()),
+            $this->describe(new ClassRouteProvider(ParentController::class)->getRoutes()),
         );
         self::assertSame(
             [
@@ -72,19 +72,19 @@ class ClassRouteProviderTest extends TestCase
                 'GET /trait ' . ChildController::class . '::traitAction',
                 'GET /parent ' . ChildController::class . '::parentAction',
             ],
-            $this->describe((new ClassRouteProvider(ChildController::class))->getRoutes()),
+            $this->describe(new ClassRouteProvider(ChildController::class)->getRoutes()),
         );
     }
 
     public function testAbstractClassYieldsNoRoutesAndSubclassInheritsThem(): void
     {
-        self::assertSame([], (new ClassRouteProvider(AbstractBaseController::class))->getRoutes());
+        self::assertSame([], new ClassRouteProvider(AbstractBaseController::class)->getRoutes());
         self::assertSame(
             [
                 'GET /concrete ' . ConcreteController::class . '::__invoke',
                 'GET /base ' . ConcreteController::class . '::baseAction',
             ],
-            $this->describe((new ClassRouteProvider(ConcreteController::class))->getRoutes()),
+            $this->describe(new ClassRouteProvider(ConcreteController::class)->getRoutes()),
         );
     }
 
@@ -94,7 +94,7 @@ class ClassRouteProviderTest extends TestCase
         // crashed the scan with 'Attribute class "..." not found'.
         self::assertSame(
             ['GET /foreign ' . ForeignAttributeController::class . '::routed'],
-            $this->describe((new ClassRouteProvider(ForeignAttributeController::class))->getRoutes()),
+            $this->describe(new ClassRouteProvider(ForeignAttributeController::class)->getRoutes()),
         );
     }
 
@@ -111,7 +111,7 @@ class ClassRouteProviderTest extends TestCase
                 'POST /a ' . RepeatableController::class . '::action',
                 'PUT /a ' . RepeatableController::class . '::action',
             ],
-            $this->describe((new ClassRouteProvider(RepeatableController::class))->getRoutes()),
+            $this->describe(new ClassRouteProvider(RepeatableController::class)->getRoutes()),
         );
     }
 
@@ -120,7 +120,7 @@ class ClassRouteProviderTest extends TestCase
         $this->expectException(InvalidRouteException::class);
         $this->expectExceptionMessage('Route method ' . PrivateMethodController::class . '::action() must be public.');
 
-        (new ClassRouteProvider(PrivateMethodController::class))->getRoutes();
+        new ClassRouteProvider(PrivateMethodController::class)->getRoutes();
     }
 
     public function testClassRouteWithoutInvokeThrows(): void
@@ -128,7 +128,7 @@ class ClassRouteProviderTest extends TestCase
         $this->expectException(InvalidRouteException::class);
         $this->expectExceptionMessage(MissingInvokeController::class . ' has a class-level Route attribute but no __invoke() method.');
 
-        (new ClassRouteProvider(MissingInvokeController::class))->getRoutes();
+        new ClassRouteProvider(MissingInvokeController::class)->getRoutes();
     }
 
     /**
