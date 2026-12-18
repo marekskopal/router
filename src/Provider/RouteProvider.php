@@ -22,11 +22,12 @@ class RouteProvider
         $phpFiles = Finder::findFiles($this->directory . '/**/*.php');
 
         foreach ($phpFiles as $phpFile) {
-            $classScanner = new ClassScanner($phpFile->getRealPath());
+            $classScanner = new ClassScanner($phpFile->getPathname());
 
             foreach ($classScanner->findClasses() as $class) {
-                $routeProvider = new ClassRouteProvider($class);
-                $routes = array_merge($routes, $routeProvider->getRoutes());
+                foreach ((new ClassRouteProvider($class))->getRoutes() as $handler => $route) {
+                    $routes[$handler] = $route;
+                }
             }
         }
 

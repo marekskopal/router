@@ -30,6 +30,27 @@ class ClassScannerTest extends TestCase
         }
     }
 
+    /** @param list<string> $expectedClasses */
+    #[TestWith([__DIR__ . '/../Fixture/Scanner/SingleSegmentNamespace.php', ['ScannerFixture\\SingleSegmentNamespace']])]
+    #[TestWith([__DIR__ . '/../Fixture/Scanner/GlobalNamespace.php', ['ScannerFixtureGlobalNamespace']])]
+    #[TestWith([__DIR__ . '/../Fixture/Scanner/BracedNamespaces.php', ['ScannerFixture\\Braced\\First', 'ScannerFixtureBracedGlobal']])]
+    #[TestWith(
+        [__DIR__ . '/../Fixture/Scanner/EdgeCases.php', ['ScannerFixture\\EdgeCases\\Commented', 'ScannerFixture\\EdgeCases\\Second']],
+    )]
+    public function testGetClassesResolvesNamespacesExactly(string $filePath, array $expectedClasses): void
+    {
+        // Regression: a single-segment namespace used to be skipped and replaced by the next qualified name
+        // in the file (e.g. from a `use` statement), and global classes got a leading backslash.
+        self::assertSame($expectedClasses, (new ClassScanner($filePath))->findClasses());
+    }
+
+    public function testFindClassesInCodeIgnoresClassConstantAndAnonymousClass(): void
+    {
+        $code = '<?php namespace A; $x = Foo::class; $y = new class {}; $z = new class () extends B {};';
+
+        self::assertSame([], ClassScanner::findClassesInCode($code));
+    }
+
     public function testGetClassesReturnsEmptyListForUnreadableFile(): void
     {
         $classScanner = new ClassScanner(__DIR__ . '/../TestFile/NonExistentFile.php');

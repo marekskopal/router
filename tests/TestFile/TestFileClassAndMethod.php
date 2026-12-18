@@ -6,7 +6,7 @@ namespace MarekSkopal\Router\Tests\TestFile;
 
 use MarekSkopal\Router\Attribute\RouteGet;
 
-#[RouteGet('/test-one-class')]
+#[RouteGet('/test-class-and-method')]
 class TestFileClassAndMethod
 {
     public function __invoke(): void

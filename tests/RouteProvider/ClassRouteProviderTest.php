@@ -7,6 +7,9 @@ namespace MarekSkopal\Router\Tests\RouteProvider;
 use MarekSkopal\Router\Attribute\Route;
 use MarekSkopal\Router\Attribute\RouteGet;
 use MarekSkopal\Router\Provider\ClassRouteProvider;
+use MarekSkopal\Router\Tests\Fixture\ForeignAttribute\ForeignAttributeController;
+use MarekSkopal\Router\Tests\Fixture\Inheritance\AbstractBaseController;
+use MarekSkopal\Router\Tests\Fixture\Inheritance\ChildController;
 use MarekSkopal\Router\Tests\TestFile\TestFileClassAndMethod;
 use MarekSkopal\Router\Tests\TestFile\TestFileOneClass;
 use MarekSkopal\Router\Tests\TestFile\TestFileOneMethod;
@@ -36,6 +39,15 @@ class ClassRouteProviderTest extends TestCase
             TestFileClassAndMethod::class . '::action',
         ],
     ])]
+    #[TestWith([
+        ChildController::class,
+        3,
+        [
+            ChildController::class . '::childAction',
+            ChildController::class . '::traitAction',
+            ChildController::class . '::parentAction',
+        ],
+    ])]
     public function testGetRoutes(string $class, int $expectedCount, array $expectedClassAndMethods): void
     {
         $routeProvider = new ClassRouteProvider($class);
@@ -45,5 +57,21 @@ class ClassRouteProviderTest extends TestCase
         foreach ($expectedClassAndMethods as $expectedClassAndMethod) {
             $this->assertArrayHasKey($expectedClassAndMethod, $routes);
         }
+    }
+
+    public function testAbstractClassYieldsNoRoutes(): void
+    {
+        // Its routed methods are registered through concrete subclasses instead of as an uninstantiable handler.
+        self::assertSame([], (new ClassRouteProvider(AbstractBaseController::class))->getRoutes());
+    }
+
+    public function testUnrelatedAndUnloadableAttributesAreIgnored(): void
+    {
+        // Regression: every attribute was instantiated, so an attribute whose class is not installed
+        // crashed the scan with 'Attribute class "..." not found'.
+        $routes = (new ClassRouteProvider(ForeignAttributeController::class))->getRoutes();
+
+        self::assertSame([ForeignAttributeController::class . '::routed'], array_keys($routes));
+        self::assertSame('/foreign', $routes[ForeignAttributeController::class . '::routed']->getPath());
     }
 }

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A single-segment namespace (`namespace App;`) was skipped by the class scanner, which then used the next qualified name in the file (often a `use` statement) as the namespace. Classes in the global namespace got a leading backslash, and the second block of braced namespaces kept the first block's namespace.
+- Attributes other than `Route` were instantiated during the scan, so an attribute whose class is not installed crashed the build.
+- Routes on inherited methods were registered under the parent and again under every subclass, which made league/route throw "Cannot register two routes matching" at dispatch. A subclass now keeps an inherited route only when the parent does not register it itself (the parent is abstract or outside the scanned directories).
+- Abstract classes were registered as route handlers although they cannot be instantiated.
+- An invalid cached value (corrupted, or a foreign value under the same key) caused a fatal error; it is now detected and the routes are rebuilt.
+
 ### Changed
 - Test suite now covers 100% of the code and no longer reports risky tests under strict coverage metadata.
 - Bumped development dependencies (PHPStan 2.4, PHPUnit 12.5.50, Slevomat Coding Standard 8.32).

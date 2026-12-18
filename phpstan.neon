@@ -10,6 +10,11 @@ parameters:
           identifier: staticMethod.alreadyNarrowedType
           paths:
               - tests/*
+       -
+          # The fixture references attributes that are deliberately not installed
+          identifier: attribute.notFound
+          paths:
+              - tests/Fixture/ForeignAttribute/*
 
 includes:
     - phar://phpstan.phar/conf/bleedingEdge.neon

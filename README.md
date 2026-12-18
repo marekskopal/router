@@ -50,3 +50,15 @@ class MyAction
     }
 }
 ```
+
+### Inheritance
+
+A routed method declared on a parent class is registered once, for the class that declares it. When the parent is abstract or lives outside the class directories, its concrete subclasses get the route instead.
+
+### Security
+
+Every class found in the class directories is loaded through the autoloader, so its file is executed. Point the builder only at your own controller directories, never at upload, cache or vendor directories.
+
+### Cache
+
+Without a cache, the class directories are scanned on every `build()`. In production, set a cache: routes are then read from it until the entry is cleared, so clear it on deploy.

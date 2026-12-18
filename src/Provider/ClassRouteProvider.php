@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarekSkopal\Router\Provider;
 
 use MarekSkopal\Router\Attribute\Route;
+use ReflectionAttribute;
 use ReflectionClass;
+use ReflectionMethod;
 
 /** @template T of object */
 class ClassRouteProvider
@@ -19,14 +21,22 @@ class ClassRouteProvider
         $this->reflectionClass = new ReflectionClass($this->className);
     }
 
-    /** @return array<string,Route> */
+    /**
+     * Abstract classes yield no routes: their routed methods are registered through their concrete subclasses.
+     *
+     * @return array<string,Route>
+     */
     public function getRoutes(): array
     {
-        $routes = [];
+        if (!$this->reflectionClass->isInstantiable()) {
+            return [];
+        }
 
-        $routes = array_merge($routes, $this->getClassRoutes());
+        $routes = $this->getClassRoutes();
 
-        $routes = array_merge($routes, $this->getMethodRoutes());
+        foreach ($this->getMethodRoutes() as $handler => $route) {
+            $routes[$handler] = $route;
+        }
 
         return $routes;
     }
@@ -36,13 +46,8 @@ class ClassRouteProvider
     {
         $routes = [];
 
-        $attributes = $this->reflectionClass->getAttributes();
-        foreach ($attributes as $attribute) {
-            $attributeInstance = $attribute->newInstance();
-
-            if ($attributeInstance instanceof Route) {
-                $routes[$this->className . '::__invoke'] = $attributeInstance;
-            }
+        foreach ($this->getRouteAttributes($this->reflectionClass) as $route) {
+            $routes[$this->className . '::__invoke'] = $route;
         }
 
         return $routes;
@@ -53,18 +58,26 @@ class ClassRouteProvider
     {
         $routes = [];
 
-        $methods = $this->reflectionClass->getMethods();
-        foreach ($methods as $method) {
-            $attributes = $method->getAttributes();
-            foreach ($attributes as $attribute) {
-                $attributeInstance = $attribute->newInstance();
-
-                if ($attributeInstance instanceof Route) {
-                    $routes[$this->className . '::' . $method->getName()] = $attributeInstance;
-                }
+        foreach ($this->reflectionClass->getMethods() as $method) {
+            foreach ($this->getRouteAttributes($method) as $route) {
+                $routes[$this->className . '::' . $method->getName()] = $route;
             }
         }
 
         return $routes;
+    }
+
+    /**
+     * Only Route attributes (and subclasses) are instantiated, so unrelated or unloadable attributes are ignored.
+     *
+     * @param ReflectionClass<T>|ReflectionMethod $reflection
+     * @return list<Route>
+     */
+    private function getRouteAttributes(ReflectionClass|ReflectionMethod $reflection): array
+    {
+        return array_map(
+            static fn (ReflectionAttribute $attribute): Route => $attribute->newInstance(),
+            $reflection->getAttributes(Route::class, ReflectionAttribute::IS_INSTANCEOF),
+        );
     }
 }
